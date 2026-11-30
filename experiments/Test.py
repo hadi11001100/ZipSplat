@@ -3,7 +3,8 @@ Runs the ZipSplat experiments over all sensible parameter combinations, one subp
 
 Only orchestration: each case calls experiments/run_zipsplat.py (unmasked) or
 experiments/run_masked_zipsplat.py (masked), so an out-of-memory error ends one case only.
-Results: experiments/outputs/test_<date>_<time>/<case>/ and results.csv (updated after each case).
+Results: experiments/outputs/test_<date>_<time>/<case>/ and results.csv (updated after each case),
+at the end dashboard.html (python -m experiments.evaluation_dashboard <test folder> builds it again).
 
 The test views are held out, compare psnr_fg_test. A large gap between psnr_fg_test_moved and
 psnr_fg_test means that the test camera did not follow the pose drift of the BA.
@@ -15,8 +16,12 @@ Usage:
     # Run all cases
     python -m experiments.Test experiments/rig/ImageTest2/*.jpg --masks experiments/rig/labels
     
-    python -m experiments.Test experiments/rig/ImageTest2/*.jpg --masks experiments/rig/labels \
-        --filter plain_ba --compression 1.0 0.25 --sparse experiments/sparse/0
+    # + Verschiedene Kompressionen und COLMAP-Prior
+    python -m experiments.Test experiments/rig/ImageTest2/*.jpg \
+        --masks experiments/rig/labels \
+        --compression 1.0 0.5 0.25 \
+        --sparse experiments/sparse/0 \
+        --resume experiments/outputs/test_<DATUM>_<UHRZEIT>
 """
 
 import argparse
@@ -160,6 +165,11 @@ def main():
         cells = "".join(f"{'-' if r[k] is None else format(r[k], '.2f'):>21}" for k in show)
         print(f"{r['case']:<40} {r['status']:<7}" + cells)
     print(f"saved to {out / 'results.csv'}")
+    try:
+        from experiments.evaluation_dashboard import build_dashboard
+        print(f"dashboard: {build_dashboard(out)}")
+    except Exception as e:  # the dashboard must never fail the test run
+        print(f"dashboard failed: {e}")
     return int(any(r["status"] != "ok" for r in rows))
 
 
