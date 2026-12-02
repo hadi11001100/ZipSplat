@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Masked ZipSplat Close-ups</title>
+  <style>
+    /* Paper figure: fixed light palette on purpose (print/PDF). */
+    :root {
+      --fg: #1d1d1f;
+      --muted: #6b6e75;
+      --red: #e00000;
+      --gap: 4px;
+      /* Red box in the top row: region shown by the _close renders (% of the square tile). */
+      --box-left: 41%;
+      --box-top: 1%;
+      --box-size: 22%;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      background: #ffffff;
+      color: var(--fg);
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    }
+
+    figure { margin: 0 auto; max-width: 1400px; }
+
+    .context { margin: 0 0 14px; font-size: 15px; color: var(--muted); }
+    .context b { color: var(--fg); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: var(--gap);
+    }
+
+    .title {
+      text-align: center;
+      font-family: "Times New Roman", Times, serif;
+      font-size: 22px;
+      line-height: 1.2;
+      padding-bottom: 2px;
+    }
+
+    .tile { position: relative; aspect-ratio: 1 / 1; overflow: hidden; }
+    .tile img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+
+    .box {
+      position: absolute;
+      left: var(--box-left);
+      top: var(--box-top);
+      width: var(--box-size);
+      height: var(--box-size);
+      border: 2px solid var(--red);
+    }
+
+    .close { border: 4px solid var(--red); margin-top: calc(var(--gap) * 2); }
+
+    @media (max-width: 700px) {
+      .title { font-size: 14px; }
+    }
+
+    @media print {
+      @page { size: landscape; margin: 0; }
+      body { padding: 8px; }
+    }
+  </style>
+</head>
+
+<body>
+  <figure>
+    <div class="grid">
+      <div class="title">Plain + BA (4 rounds)</div>
+      <div class="title">Masked, <i>τ</i> = 0.5 (no BA)</div>
+      <div class="title">Masked <i>τ</i> = 0.5 + BA, <i>λ</i><sub><i>α</i></sub> = 0</div>
+      <div class="title">Masked <i>τ</i> = 0.5 + BA, <i>λ</i><sub><i>α</i></sub> = 1</div>
+
+      <div class="tile"><img src="images/plain_ba_r4_c1.png" alt=""><div class="box"></div></div>
+      <div class="tile"><img src="images/masked_t0.5_c1.png" alt=""><div class="box"></div></div>
+      <div class="tile"><img src="images/masked_t0.5_ba_a0_init0_c1.png" alt=""><div class="box"></div></div>
+      <div class="tile"><img src="images/masked_t0.5_ba_a1_init0_c1.png" alt=""><div class="box"></div></div>
+
+      <div class="tile close"><img src="images/plain_ba_r4_c1_close.png" alt=""></div>
+      <div class="tile close"><img src="images/masked_t0.5_c1_close.png" alt=""></div>
+      <div class="tile close"><img src="images/masked_t0.5_ba_a0_init0_c1_close.png" alt=""></div>
+      <div class="tile close"><img src="images/masked_t0.5_ba_a1_init0_c1_close.png" alt=""></div>
+    </div>
+  </figure>
+</body>
+
+</html>
