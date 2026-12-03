@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pose-free Pareto front and BA cost</title>
+  <style>
+    /* Paper figure: fixed light palette on purpose (print/PDF).
+       Data: experiments/outputs/test_2026-11-25_10-47-52/results.csv (pose-free runs only). */
+    :root {
+      --fg: #1d1d1f;
+      --muted: #6b6e75;
+      --grid: #e6e7ea;
+      --axis: #9a9ca3;
+      --mtba: #257de0;
+      --masked: #f47230;
+      --plainba: #00b894;
+      --plain: #3a3b3f;  /* dark, so it differs from --plainba by lightness (red-green CVD) */
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      background: #ffffff;
+      color: var(--fg);
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    }
+
+    figure { margin: 0 auto; max-width: 1400px; }
+
+    .panels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+    }
+
+    .title {
+      font-family: "Times New Roman", Times, serif;
+      font-size: 21px;
+      line-height: 1.2;
+      text-align: center;
+      margin-bottom: 4px;
+    }
+    .tag {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 7px;
+      border: 1px solid var(--fg);
+      border-radius: 10px;
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+      font-size: 12px;
+      vertical-align: 3px;
+    }
+
+    svg.plot { display: block; width: 100%; height: auto; overflow: visible; }
+    svg.plot text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; fill: var(--fg); }
+    svg.plot .tick { font-size: 12px; fill: var(--muted); }
+    svg.plot .axt { font-family: "Times New Roman", Times, serif; font-size: 15px; }
+    svg.plot .lbl { font-size: 11.5px; }
+    svg.plot .val { font-size: 11.5px; font-variant-numeric: tabular-nums; }
+    svg.plot .soft { fill: var(--muted); }
+
+    @media (max-width: 900px) { .panels { grid-template-columns: 1fr; } }
+
+    @media print {
+      @page { size: landscape; margin: 0; }
+      body { padding: 8px; }
+    }
+  </style>
+</head>
+
+<body>
+  <figure>
+    <div class="panels">
+      <div>
+        <div class="title">(a) Quality vs. primitive budget <span class="tag">pose-free</span></div>
+        <svg class="plot" id="pa" viewBox="0 0 640 440"></svg>
+      </div>
+      <div>
+        <div class="title">(b) Runtime and BA memory <span class="tag">pose-free</span></div>
+        <svg class="plot" id="pb" viewBox="0 0 640 440"></svg>
+      </div>
+    </div>
+  </figure>
+
+  <script>
+    // 39 pose-free main runs: m = method, tau = mask threshold, r = compression, g = #Gaussians, psnr = PSNR_fg (test).
+    const PTS = [{"m":"plain","tau":null,"r":1.0,"g":702720,"psnr":24.634},{"m":"plain_ba_r0","tau":null,"r":1.0,"g":702720,"psnr":25.027},{"m":"plain_ba_r4","tau":null,"r":1.0,"g":702720,"psnr":24.71},{"m":"masked","tau":0.0,"r":1.0,"g":55024,"psnr":23.608},{"m":"mtba","tau":0.0,"r":1.0,"g":55024,"psnr":25.981},{"m":"masked","tau":0.25,"r":1.0,"g":45984,"psnr":23.123},{"m":"mtba","tau":0.25,"r":1.0,"g":45984,"psnr":25.957},{"m":"masked","tau":0.5,"r":1.0,"g":39728,"psnr":22.727},{"m":"mtba","tau":0.5,"r":1.0,"g":39728,"psnr":26.055},{"m":"masked","tau":0.75,"r":1.0,"g":33984,"psnr":19.338},{"m":"mtba","tau":0.75,"r":1.0,"g":33984,"psnr":26.024},{"m":"masked","tau":0.9,"r":1.0,"g":30864,"psnr":17.719},{"m":"mtba","tau":0.9,"r":1.0,"g":30864,"psnr":26.026},{"m":"plain","tau":null,"r":0.5,"g":351360,"psnr":24.479},{"m":"plain_ba_r0","tau":null,"r":0.5,"g":351360,"psnr":24.748},{"m":"plain_ba_r4","tau":null,"r":0.5,"g":351360,"psnr":25.01},{"m":"masked","tau":0.0,"r":0.5,"g":27504,"psnr":23.395},{"m":"mtba","tau":0.0,"r":0.5,"g":27504,"psnr":25.995},{"m":"masked","tau":0.25,"r":0.5,"g":22992,"psnr":22.654},{"m":"mtba","tau":0.25,"r":0.5,"g":22992,"psnr":26.044},{"m":"masked","tau":0.5,"r":0.5,"g":19856,"psnr":22.706},{"m":"mtba","tau":0.5,"r":0.5,"g":19856,"psnr":26.047},{"m":"masked","tau":0.75,"r":0.5,"g":16992,"psnr":19.13},{"m":"mtba","tau":0.75,"r":0.5,"g":16992,"psnr":25.975},{"m":"masked","tau":0.9,"r":0.5,"g":15424,"psnr":17.724},{"m":"mtba","tau":0.9,"r":0.5,"g":15424,"psnr":25.905},{"m":"plain","tau":null,"r":0.25,"g":175680,"psnr":23.984},{"m":"plain_ba_r0","tau":null,"r":0.25,"g":175680,"psnr":24.293},{"m":"plain_ba_r4","tau":null,"r":0.25,"g":175680,"psnr":25.021},{"m":"masked","tau":0.0,"r":0.25,"g":13744,"psnr":23.218},{"m":"mtba","tau":0.0,"r":0.25,"g":13744,"psnr":26.074},{"m":"masked","tau":0.25,"r":0.25,"g":11488,"psnr":22.28},{"m":"mtba","tau":0.25,"r":0.25,"g":11488,"psnr":26.17},{"m":"masked","tau":0.5,"r":0.25,"g":9920,"psnr":21.899},{"m":"mtba","tau":0.5,"r":0.25,"g":9920,"psnr":25.935},{"m":"masked","tau":0.75,"r":0.25,"g":8496,"psnr":18.834},{"m":"mtba","tau":0.75,"r":0.25,"g":8496,"psnr":26.069},{"m":"masked","tau":0.9,"r":0.25,"g":7712,"psnr":17.79},{"m":"mtba","tau":0.9,"r":0.25,"g":7712,"psnr":25.761}];
+
+    // 5 key configurations: total runtime (s) and BA peak VRAM (GB, null = no BA).
+    const BARS = [
+      { m: 'plain', l1: 'Plain', l2: 'r = 1.0', t: 6.56, v: null },
+      { m: 'plain_ba_r4', l1: 'Plain + BA', l2: '4 PnP, r = 1.0', t: 37.07, v: 10.20 },
+      { m: 'masked', l1: 'Masked', l2: 'τ = 0.5, r = 1.0', t: 5.27, v: null },
+      { m: 'mtba', l1: 'MaskedTokenBA', l2: 'τ = 0.5, r = 1.0', t: 8.87, v: 2.28 },
+      { m: 'mtba', l1: 'MaskedTokenBA', l2: 'τ = 0.9, r = 0.25', t: 8.23, v: 1.88 },
+    ];
+
+    const COL = { mtba: 'var(--mtba)', masked: 'var(--masked)', plain: 'var(--plain)', plain_ba_r0: 'var(--plainba)', plain_ba_r4: 'var(--plainba)' };
+    const NAME = { mtba: 'MaskedTokenBA', masked: 'Masked w/o BA', plain: 'Plain w/o BA', plain_ba_r0: 'Plain + BA, 0 PnP', plain_ba_r4: 'Plain + BA, 4 PnP' };
+    const NS = 'http://www.w3.org/2000/svg';
+
+    function E(tag, attrs, parent, text) {
+      const el = document.createElementNS(NS, tag);
+      for (const k in attrs) el.setAttribute(k, attrs[k]);
+      if (text != null) el.textContent = text;
+      parent.appendChild(el);
+      return el;
+    }
+
+    // Marker shape encodes the compression ratio r: circle 1.0, square 0.5, triangle 0.25.
+    // hollow = outline only (Plain + BA with 4 PnP rounds).
+    function marker(parent, x, y, r, fill, tip, hollow) {
+      const s = 4.6, a = hollow ? { fill: 'none', stroke: fill, 'stroke-width': 1.8 } : { fill, stroke: '#fff', 'stroke-width': 1.5 };
+      let el;
+      if (r === 1.0) el = E('circle', { cx: x, cy: y, r: s, ...a }, parent);
+      else if (r === 0.5) el = E('rect', { x: x - s * 0.9, y: y - s * 0.9, width: s * 1.8, height: s * 1.8, rx: 1, ...a }, parent);
+      else el = E('path', { d: `M${x},${y - s * 1.15} L${x + s * 1.1},${y + s * 0.8} L${x - s * 1.1},${y + s * 0.8} Z`, ...a }, parent);
+      if (tip) E('title', {}, el, tip);
+      return el;
+    }
+
+    // ---------- (a) PSNR_fg vs. #Gaussians (log x) ----------
+    (function () {
+      const svg = document.getElementById('pa');
+      const L = 58, R = 624, T = 14, B = 382;
+      const lx0 = Math.log10(5e3), lx1 = 6;
+      const sx = (g) => L + (Math.log10(g) - lx0) / (lx1 - lx0) * (R - L);
+      const sy = (p) => B - (p - 17) / 10 * (B - T);
+
+      // grid + y ticks
+      for (let p = 17; p <= 27; p += 2) {
+        if (p > 17) E('line', { x1: L, x2: R, y1: sy(p), y2: sy(p), stroke: 'var(--grid)', 'stroke-width': 1 }, svg);
+        E('text', { x: L - 8, y: sy(p) + 4, 'text-anchor': 'end', class: 'tick' }, svg, p);
+      }
+      // x ticks at the labelled values only
+      for (const g of [5e3, 1e4, 1e5, 1e6]) E('line', { x1: sx(g), x2: sx(g), y1: B, y2: B + 5, stroke: 'var(--axis)', 'stroke-width': 1 }, svg);
+      const xl = [[5e3, '5·10³'], [1e4, '10⁴'], [1e5, '10⁵'], [1e6, '10⁶']];
+      for (const [g, s] of xl) E('text', { x: sx(g), y: B + 20, 'text-anchor': 'middle', class: 'tick' }, svg, s);
+      E('line', { x1: L, x2: R, y1: B, y2: B, stroke: 'var(--axis)', 'stroke-width': 1 }, svg);
+      E('text', { x: (L + R) / 2, y: B + 44, 'text-anchor': 'middle', class: 'axt' }, svg, '#Gaussians (log scale)');
+      const yt = E('text', { x: 16, y: (T + B) / 2, 'text-anchor': 'middle', class: 'axt', transform: `rotate(-90 16 ${(T + B) / 2})` }, svg);
+      yt.innerHTML = 'PSNR<tspan dy="4" font-size="11">fg</tspan><tspan dy="-4"> (dB) ↑</tspan>';
+
+      // markers (masked first; the hollow 4-PnP ring on top of Plain so callout ③ hits it and Plain stays visible)
+      const order = ['masked', 'plain', 'plain_ba_r0', 'plain_ba_r4', 'mtba'];
+      for (const m of order) {
+        for (const p of PTS.filter((q) => q.m === m)) {
+          const tip = `${NAME[m]}${p.tau != null ? `, τ = ${p.tau}` : ''}, r = ${p.r}\n${p.g.toLocaleString('en-US')} Gaussians · ${p.psnr.toFixed(2)} dB`;
+          marker(svg, sx(p.g), sy(p.psnr), p.r, COL[m], tip, m === 'plain_ba_r4');
+        }
+      }
+
+      // callouts: one short line each, details go into the LaTeX caption
+      // fromRight: elbow leader that leaves the marker sideways (so it does not touch overlapping markers below it)
+      function callout(g, p, tx, ty, text, anchor, fromRight) {
+        const x = sx(g), y = sy(p);
+        if (fromRight) E('polyline', { points: `${x + 6.5},${y} ${x + 12},${y} ${x + 12},${ty - 12}`, fill: 'none', stroke: 'var(--muted)', 'stroke-width': 0.8 }, svg);
+        else E('line', { x1: x, y1: y + (ty < y ? -6 : 6), x2: x + (tx - x) * 0.85, y2: ty + (ty < y ? 4 : -11), stroke: 'var(--muted)', 'stroke-width': 0.8 }, svg);
+        E('text', { x: tx, y: ty, 'text-anchor': anchor, class: 'lbl' }, svg).innerHTML = text;
+      }
+      callout(11488, 26.17, sx(13000), sy(26.75), '<tspan font-weight="600">①</tspan> <tspan font-style="italic">τ</tspan> = 0.25 · 26.17 dB · 11.5k Gs', 'start');
+      callout(7712, 25.76, sx(7712) - 6, sy(25.05), '<tspan font-weight="600">②</tspan> <tspan font-style="italic">τ</tspan> = 0.9 · 25.76 dB · 7.7k Gs', 'start');
+      callout(702720, 24.71, R, sy(23.25), '<tspan font-weight="600">③</tspan> 24.71 dB · 703k Gs', 'end', true);
+
+      // legend (bottom right, empty region)
+      const lx = sx(1.6e5), ly = sy(21.4);
+      E('rect', { x: lx - 10, y: ly - 18, width: 168, height: 128, rx: 4, fill: '#fff', stroke: 'var(--grid)', 'stroke-width': 1 }, svg);
+      ['mtba', 'masked', 'plain', 'plain_ba_r0', 'plain_ba_r4'].forEach((m, i) => {
+        const y = ly + i * 16;
+        marker(svg, lx + 11, y - 4, 1.0, COL[m], null, m === 'plain_ba_r4');
+        E('text', { x: lx + 30, y, class: 'lbl' }, svg, NAME[m]);
+      });
+      const sy0 = ly + 5 * 16 + 6;
+      E('text', { x: lx, y: sy0, class: 'lbl soft' }, svg).innerHTML = 'compression <tspan font-style="italic">r</tspan>';
+      [[1.0, '1.0'], [0.5, '0.5'], [0.25, '0.25']].forEach(([r, s], i) => {
+        const x = lx + 6 + i * 52;
+        marker(svg, x, sy0 + 14, r, 'var(--muted)');
+        E('text', { x: x + 10, y: sy0 + 18, class: 'lbl' }, svg, s);
+      });
+    })();
+
+    // ---------- (b) runtime (top) and BA peak VRAM (bottom), shared categories ----------
+    (function () {
+      const svg = document.getElementById('pb');
+      const L = 58, R = 624, n = BARS.length, cw = (R - L) / n, bw = 46;
+      const cx = (i) => L + cw * (i + 0.5);
+      const ref = BARS[1];
+
+      // top-rounded bar anchored at the baseline
+      function bar(x, y0, y1, fill, tip) {
+        const r = Math.min(4, (y0 - y1) / 2), w = bw / 2;
+        const el = E('path', { d: `M${x - w},${y0} V${y1 + r} Q${x - w},${y1} ${x - w + r},${y1} H${x + w - r} Q${x + w},${y1} ${x + w},${y1 + r} V${y0} Z`, fill }, svg);
+        E('title', {}, el, tip);
+      }
+
+      function chart(T, B, max, step, key, unit, title, faster) {
+        const sy = (v) => B - v / max * (B - T);
+        for (let v = 0; v <= max + 1e-9; v += step) {
+          E('line', { x1: L, x2: R, y1: sy(v), y2: sy(v), stroke: v ? 'var(--grid)' : 'var(--axis)', 'stroke-width': 1 }, svg);
+          E('text', { x: L - 8, y: sy(v) + 4, 'text-anchor': 'end', class: 'tick' }, svg, v);
+        }
+        E('text', { x: L, y: T - 10, class: 'axt' }, svg, title);
+        BARS.forEach((b, i) => {
+          const v = b[key], x = cx(i);
+          if (v == null) {
+            E('text', { x, y: B - 6, 'text-anchor': 'middle', class: 'val soft' }, svg, 'no BA');
+            return;
+          }
+          bar(x, B, sy(v), COL[b.m], `${b.l1} (${b.l2}): ${v.toFixed(2)} ${unit}`);
+          E('text', { x, y: sy(v) - 6, 'text-anchor': 'middle', class: 'val' }, svg, `${v.toFixed(2)} ${unit}`);
+          if (b.m === 'mtba') {
+            const f = (ref[key] / v).toFixed(1);
+            E('text', { x, y: sy(v) - 21, 'text-anchor': 'middle', class: 'val', 'font-weight': '600' }, svg, `${f}× ${faster}`);
+          }
+        });
+      }
+
+      chart(34, 188, 40, 10, 't', 's', 'Total runtime (s) ↓', 'faster');
+      chart(232, 362, 12, 4, 'v', 'GB', 'BA peak VRAM (GB) ↓', 'less');
+
+      BARS.forEach((b, i) => {
+        E('text', { x: cx(i), y: 380, 'text-anchor': 'middle', class: 'lbl', 'font-weight': '600' }, svg, b.l1);
+        const t = E('text', { x: cx(i), y: 395, 'text-anchor': 'middle', class: 'lbl soft' }, svg);
+        t.innerHTML = b.l2.replace('τ', '<tspan font-style="italic">τ</tspan>').replace('r =', '<tspan font-style="italic">r</tspan> =');
+      });
+    })();
+  </script>
+</body>
+
+</html>
