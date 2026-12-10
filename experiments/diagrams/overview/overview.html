@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Masked ZipSplat Overview</title>
+  <style>
+    /* Paper figure: fixed light palette on purpose (print/PDF). */
+    :root {
+      --fg: #1d1d1f;
+      --muted: #6b6e75;
+      --line: #3f4046;
+      --orig-fill: #f2f2f4;
+      --orig-stroke: #8f9098;
+      --inner-fill: #ffffff;
+      --mod-fill: #e7f0fb;
+      --mod-stroke: #2f6fc0;
+      --new-fill: #fdf0e3;
+      --new-stroke: #d9822b;
+      --tok: #d9e2ee;
+      --c1: #2a9d8f;
+      --c2: #e9c46a;
+      --c3: #e76f2a;
+      --c4: #e0569b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      background: #ffffff;
+      color: var(--fg);
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    }
+
+    svg { display: block; width: 100%; max-width: 1500px; height: auto; margin: 0 auto; }
+    svg text { fill: var(--fg); font-size: 15px; }
+    svg .t { font-size: 17px; }
+    svg .s { font-size: 13px; fill: var(--muted); }
+    svg .math { font-family: "Times New Roman", Times, serif; font-style: italic; font-size: 17px; }
+    svg .brand { font-family: "Times New Roman", Times, serif; font-weight: 700; font-size: 26px; }
+
+    .orig { fill: var(--orig-fill); stroke: var(--orig-stroke); stroke-width: 1.8; }
+    .inner { fill: var(--inner-fill); stroke: var(--orig-stroke); stroke-width: 1.6; }
+    .mod { fill: var(--mod-fill); stroke: var(--mod-stroke); stroke-width: 2; }
+    .new { fill: var(--new-fill); stroke: var(--new-stroke); stroke-width: 2; }
+    .dash { fill: none; stroke: var(--line); stroke-width: 1.4; stroke-dasharray: 6 4; }
+    .opt { stroke-dasharray: 6 4; }
+    .frame { fill: none; stroke: var(--line); stroke-width: 1.8; }
+    .wire { fill: none; stroke: var(--line); stroke-width: 1.6; }
+    .wire.o { stroke-dasharray: 6 4; }
+
+    @media print {
+      @page { size: 1500px 450px; margin: 0; }
+      body { padding: 0; }
+      svg { max-width: none; }
+    }
+  </style>
+</head>
+
+<body>
+  <svg viewBox="0 0 1500 450" role="img" aria-label="Masked ZipSplat pipeline overview">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#3f4046" />
+      </marker>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#cfdcea" />
+        <stop offset="0.6" stop-color="#e9edf2" />
+        <stop offset="1" stop-color="#b9b4ab" />
+      </linearGradient>
+      <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="2.6" />
+      </filter>
+    </defs>
+
+    <!-- ================= Inputs ================= -->
+    <text x="100" y="30" text-anchor="middle">Multi-View Input</text>
+    <g stroke="#6b6e75" stroke-width="1.2">
+      <rect x="48" y="40" width="120" height="84" rx="4" fill="url(#sky)" />
+      <rect x="40" y="48" width="120" height="84" rx="4" fill="url(#sky)" />
+      <rect x="32" y="56" width="120" height="84" rx="4" fill="url(#sky)" />
+      <rect x="24" y="64" width="120" height="84" rx="4" fill="url(#sky)" />
+    </g>
+    <path d="M58,126 q6,-26 30,-26 q22,0 30,14 q8,2 8,12 z" fill="#5d5550" />
+    <circle cx="70" cy="128" r="7" fill="#2d2a28" />
+    <circle cx="114" cy="128" r="7" fill="#2d2a28" />
+
+    <text x="100" y="196" text-anchor="middle">Optional:</text>
+    <text x="100" y="214" text-anchor="middle">Camera + Pose</text>
+
+    <text x="100" y="268" text-anchor="middle">Foreground Masks</text>
+    <g stroke="var(--new-stroke)" stroke-width="1.6">
+      <rect x="62" y="280" width="84" height="54" rx="3" fill="#111" />
+      <rect x="56" y="286" width="84" height="54" rx="3" fill="#111" />
+      <rect x="50" y="292" width="84" height="54" rx="3" fill="#111" />
+    </g>
+    <path d="M70,336 q4,-18 22,-18 q16,0 22,10 q6,1 6,8 z" fill="#fff" />
+
+    <text x="100" y="372" text-anchor="middle">Compression <tspan class="math">r</tspan></text>
+    <line x1="30" y1="390" x2="170" y2="390" stroke="var(--line)" stroke-width="2.4" />
+    <line x1="30" y1="382" x2="30" y2="398" stroke="var(--line)" stroke-width="2.4" />
+    <line x1="170" y1="382" x2="170" y2="398" stroke="var(--line)" stroke-width="2.4" />
+    <circle cx="128" cy="390" r="7" fill="var(--c1)" stroke="#1f6f66" stroke-width="1.2" />
+    <text class="s" x="30" y="414" text-anchor="middle">efficiency</text>
+    <text class="s" x="170" y="414" text-anchor="middle">quality</text>
+
+    <!-- input wires -->
+    <path class="wire" d="M168,96 H248" marker-end="url(#ah)" />
+    <!-- switch for optional priors -->
+    <path class="wire" d="M164,205 H184" />
+    <circle cx="185" cy="205" r="3" fill="var(--line)" />
+    <path class="wire" d="M185,205 L203,193" />
+    <circle cx="207" cy="205" r="3" fill="var(--line)" />
+    <path class="wire" d="M207,205 H248" marker-end="url(#ah)" />
+    <path class="wire" d="M146,322 H553 V255 H571" marker-end="url(#ah)" />
+    <path class="wire" d="M176,390 H620 V377" marker-end="url(#ah)" />
+
+    <!-- ================= Model frame ================= -->
+    <rect class="frame" x="222" y="16" width="978" height="392" rx="14" />
+    <text class="brand" x="1186" y="396" text-anchor="end">Masked ZipSplat</text>
+
+    <!-- Backbone -->
+    <rect class="orig" x="250" y="32" width="90" height="268" rx="12" />
+    <text class="t" x="295" y="160" text-anchor="middle">Multi-View</text>
+    <text class="t" x="295" y="182" text-anchor="middle">Backbone</text>
+    <path class="wire" d="M340,51 H373" marker-end="url(#ah)" />
+    <path class="wire" d="M340,131 H373" marker-end="url(#ah)" />
+    <path class="wire" d="M340,235 H373" marker-end="url(#ah)" />
+
+    <!-- Cam & Pose (unmasked, straight to reconstruction) -->
+    <rect class="dash" x="375" y="32" width="160" height="38" rx="8" />
+    <text x="384" y="56">Cam &amp; Pose</text>
+    <g fill="none" stroke="var(--line)" stroke-width="1.1" stroke-linejoin="round">
+      <g transform="translate(484 53) scale(0.85)"><path d="M0,-9 L-9,2 M0,-9 L3,8 M0,-9 L10,3 M0,-9 L-2,-3 M-9,2 L3,8 L10,3 L-2,-3 Z" /></g>
+      <g transform="translate(504 54) rotate(180) scale(0.85)"><path d="M0,-9 L-9,2 M0,-9 L3,8 M0,-9 L10,3 M0,-9 L-2,-3 M-9,2 L3,8 L10,3 L-2,-3 Z" /></g>
+      <g transform="translate(522 52) rotate(-30) scale(0.85)"><path d="M0,-9 L-9,2 M0,-9 L3,8 M0,-9 L10,3 M0,-9 L-2,-3 M-9,2 L3,8 L10,3 L-2,-3 Z" /></g>
+    </g>
+    <path class="wire" d="M535,51 H1220 V188" />
+    <circle cx="1220" cy="191" r="3" fill="var(--line)" />
+
+    <!-- T Visual Tokens x L -->
+    <rect class="dash" x="375" y="86" width="160" height="90" rx="8" />
+    <text x="440" y="108" text-anchor="middle"><tspan class="math">T</tspan> Visual Tokens</text>
+    <text x="529" y="107" text-anchor="end" style="font-size:13px">× <tspan class="math" style="font-size:14px">L</tspan></text>
+    <g fill="var(--tok)" stroke="#8ea3bd" stroke-width="1">
+      <rect x="394" y="122" width="16" height="16" rx="2" /><rect x="418" y="122" width="16" height="16" rx="2" /><rect x="442" y="122" width="16" height="16" rx="2" /><rect x="466" y="122" width="16" height="16" rx="2" /><rect x="490" y="122" width="16" height="16" rx="2" /><rect x="514" y="122" width="16" height="16" rx="2" />
+      <rect x="391" y="126" width="16" height="16" rx="2" /><rect x="415" y="126" width="16" height="16" rx="2" /><rect x="439" y="126" width="16" height="16" rx="2" /><rect x="463" y="126" width="16" height="16" rx="2" /><rect x="487" y="126" width="16" height="16" rx="2" /><rect x="511" y="126" width="16" height="16" rx="2" />
+      <rect x="388" y="130" width="16" height="16" rx="2" /><rect x="412" y="130" width="16" height="16" rx="2" /><rect x="436" y="130" width="16" height="16" rx="2" /><rect x="460" y="130" width="16" height="16" rx="2" /><rect x="484" y="130" width="16" height="16" rx="2" /><rect x="508" y="130" width="16" height="16" rx="2" />
+    </g>
+    <path class="wire" d="M455,176 V198" marker-end="url(#ah)" />
+
+    <!-- Geometry Tokens -->
+    <rect class="dash" x="375" y="200" width="160" height="70" rx="8" />
+    <text class="t" x="455" y="222" text-anchor="middle">Geometry Tokens</text>
+    <g fill="var(--tok)" stroke="#8ea3bd" stroke-width="1">
+      <rect x="388" y="238" width="16" height="16" rx="2" /><rect x="412" y="238" width="16" height="16" rx="2" /><rect x="436" y="238" width="16" height="16" rx="2" /><rect x="460" y="238" width="16" height="16" rx="2" /><rect x="484" y="238" width="16" height="16" rx="2" /><rect x="508" y="238" width="16" height="16" rx="2" />
+    </g>
+    <path class="wire" d="M535,131 H571" marker-end="url(#ah)" />
+    <path class="wire" d="M535,235 H571" marker-end="url(#ah)" />
+
+    <!-- Token masking (new) -->
+    <rect class="new" x="573" y="86" width="170" height="184" rx="12" />
+    <text class="t" x="658" y="110" text-anchor="middle">Token Masking</text>
+    <g fill="none" stroke="#c9c9cf" stroke-width="1" stroke-dasharray="3 2"><rect x="595" y="126" width="16" height="16" rx="2" /><rect x="617" y="126" width="16" height="16" rx="2" /><rect x="683" y="126" width="16" height="16" rx="2" /><rect x="705" y="126" width="16" height="16" rx="2" /><rect x="595" y="150" width="16" height="16" rx="2" /><rect x="705" y="150" width="16" height="16" rx="2" /><rect x="595" y="174" width="16" height="16" rx="2" /><rect x="617" y="174" width="16" height="16" rx="2" /><rect x="705" y="174" width="16" height="16" rx="2" /></g>
+    <g fill="#f3b77a" stroke="var(--new-stroke)" stroke-width="1"><rect x="639" y="126" width="16" height="16" rx="2" /><rect x="661" y="126" width="16" height="16" rx="2" /><rect x="617" y="150" width="16" height="16" rx="2" /><rect x="639" y="150" width="16" height="16" rx="2" /><rect x="661" y="150" width="16" height="16" rx="2" /><rect x="683" y="150" width="16" height="16" rx="2" /><rect x="639" y="174" width="16" height="16" rx="2" /><rect x="661" y="174" width="16" height="16" rx="2" /><rect x="683" y="174" width="16" height="16" rx="2" /></g>
+    <text class="s" x="658" y="216" text-anchor="middle"><tspan class="math" style="font-size:15px">N</tspan><tspan baseline-shift="sub" font-size="10">fg</tspan> foreground tokens</text>
+    <path class="wire" d="M609,270 V288" marker-end="url(#ah)" />
+
+    <!-- K-Means (modified) -->
+    <rect class="mod" x="573" y="290" width="170" height="85" rx="12" />
+    <text class="t" x="658" y="311" text-anchor="middle">K-Means</text>
+    <text x="618" y="350" text-anchor="middle"><tspan class="math">K = r · N</tspan><tspan baseline-shift="sub" font-size="11">fg</tspan></text>
+    <path d="M672,320 V367 H736" fill="none" stroke="var(--line)" stroke-width="1.2" />
+    <g>
+      <circle cx="684" cy="331" r="2.8" fill="var(--c1)" /><circle cx="691" cy="326" r="2.8" fill="var(--c1)" /><circle cx="692" cy="335" r="2.8" fill="var(--c1)" /><circle cx="698" cy="330" r="2.8" fill="var(--c1)" />
+      <circle cx="682" cy="355" r="2.8" fill="var(--c2)" /><circle cx="689" cy="350" r="2.8" fill="var(--c2)" /><circle cx="692" cy="358" r="2.8" fill="var(--c2)" /><circle cx="685" cy="362" r="2.8" fill="var(--c2)" />
+      <circle cx="716" cy="328" r="2.8" fill="var(--c3)" /><circle cx="723" cy="324" r="2.8" fill="var(--c3)" /><circle cx="726" cy="332" r="2.8" fill="var(--c3)" /><circle cx="719" cy="336" r="2.8" fill="var(--c3)" />
+      <circle cx="710" cy="352" r="2.8" fill="var(--c4)" /><circle cx="718" cy="348" r="2.8" fill="var(--c4)" /><circle cx="722" cy="356" r="2.8" fill="var(--c4)" /><circle cx="713" cy="360" r="2.8" fill="var(--c4)" />
+    </g>
+    <path class="wire" d="M743,330 H758" marker-end="url(#ah)" />
+
+    <!-- Q -->
+    <rect class="dash" x="760" y="250" width="40" height="134" rx="6" />
+    <text class="t" x="780" y="270" text-anchor="middle">Q</text>
+    <rect x="769" y="279" width="22" height="22" rx="3" fill="var(--c1)" />
+    <rect x="769" y="305" width="22" height="22" rx="3" fill="var(--c2)" />
+    <rect x="769" y="331" width="22" height="22" rx="3" fill="var(--c3)" />
+    <rect x="769" y="357" width="22" height="22" rx="3" fill="var(--c4)" />
+
+    <!-- Token Fusion (unchanged) -->
+    <rect class="orig" x="822" y="72" width="208" height="298" rx="12" />
+    <text class="t" x="918" y="95" text-anchor="middle">Token Fusion</text>
+    <text x="1018" y="94" text-anchor="end">× <tspan class="math">L</tspan></text>
+    <rect class="inner" x="840" y="110" width="80" height="245" rx="12" />
+    <text x="880" y="226" text-anchor="middle">Cross-</text>
+    <text x="880" y="246" text-anchor="middle">Attention</text>
+    <rect class="inner" x="938" y="110" width="80" height="245" rx="12" />
+    <text x="978" y="226" text-anchor="middle">Self-</text>
+    <text x="978" y="246" text-anchor="middle">Attention</text>
+    <!-- V, K from masked tokens; Q from K-Means -->
+    <path class="wire" d="M743,131 H838" marker-end="url(#ah)" />
+    <text class="t" x="790" y="124" text-anchor="middle" font-weight="700">V</text>
+    <path class="wire" d="M743,200 H838" marker-end="url(#ah)" />
+    <text class="t" x="790" y="193" text-anchor="middle" font-weight="700">K</text>
+    <path class="wire" d="M800,318 H838" marker-end="url(#ah)" />
+    <path class="wire" d="M920,236 H936" marker-end="url(#ah)" />
+    <path class="wire" d="M1018,191 H1044" marker-end="url(#ah)" />
+
+    <!-- Z -->
+    <rect class="dash" x="1046" y="122" width="38" height="137" rx="6" />
+    <text class="t" x="1065" y="143" text-anchor="middle">Z</text>
+    <rect x="1054" y="153" width="22" height="22" rx="3" fill="var(--c1)" />
+    <rect x="1054" y="179" width="22" height="22" rx="3" fill="var(--c2)" />
+    <rect x="1054" y="205" width="22" height="22" rx="3" fill="var(--c3)" />
+    <rect x="1054" y="231" width="22" height="22" rx="3" fill="var(--c4)" />
+    <path class="wire" d="M1084,191 H1100" marker-end="url(#ah)" />
+
+    <!-- MLP (unchanged) -->
+    <rect class="orig" x="1102" y="120" width="84" height="142" rx="12" />
+    <text class="t" x="1144" y="156" text-anchor="middle">MLP</text>
+    <text x="1144" y="192" text-anchor="middle" style="font-size:14px">One Token</text>
+    <text x="1144" y="213" text-anchor="middle">↓</text>
+    <text x="1144" y="234" text-anchor="middle" style="font-size:14px"><tspan class="math" style="font-size:15px">G</tspan> Gaussians</text>
+
+    <!-- Masked BA (modified, optional) -->
+    <path class="wire o" d="M1144,262 V280" marker-end="url(#ah)" />
+    <rect class="mod opt" x="1102" y="282" width="84" height="54" rx="10" />
+    <text x="1144" y="305" text-anchor="middle" style="font-size:14px">Masked BA</text>
+    <text class="s" x="1144" y="324" text-anchor="middle">(optional)</text>
+
+    <!-- output wires -->
+    <path class="wire" d="M1186,191 H1244" marker-end="url(#ah)" />
+    <path class="wire o" d="M1102,309 H1065 V261" marker-end="url(#ah)" />
+    <text class="s" x="1070" y="302" text-anchor="start" style="font-size:11px">refine</text>
+
+    <!-- ================= Output ================= -->
+    <text x="1365" y="34" text-anchor="middle">Gaussian Reconstruction</text>
+    <text class="s" x="1365" y="54" text-anchor="middle">foreground only</text>
+    <g filter="url(#soft)" opacity="0.85">
+      <!-- c1: rear -->
+      <ellipse cx="1282" cy="214" rx="26" ry="18" fill="var(--c1)" transform="rotate(-12 1282 214)" />
+      <ellipse cx="1298" cy="238" rx="24" ry="15" fill="var(--c1)" />
+      <ellipse cx="1270" cy="236" rx="16" ry="12" fill="var(--c1)" />
+      <ellipse cx="1300" cy="200" rx="18" ry="12" fill="var(--c1)" transform="rotate(20 1300 200)" />
+      <!-- c2: top / cabin -->
+      <ellipse cx="1338" cy="168" rx="30" ry="16" fill="var(--c2)" />
+      <ellipse cx="1370" cy="160" rx="24" ry="14" fill="var(--c2)" transform="rotate(-8 1370 160)" />
+      <ellipse cx="1324" cy="190" rx="20" ry="13" fill="var(--c2)" />
+      <ellipse cx="1360" cy="186" rx="22" ry="12" fill="var(--c2)" />
+      <!-- c3: front -->
+      <ellipse cx="1420" cy="210" rx="28" ry="17" fill="var(--c3)" transform="rotate(10 1420 210)" />
+      <ellipse cx="1446" cy="232" rx="22" ry="14" fill="var(--c3)" />
+      <ellipse cx="1398" cy="196" rx="18" ry="12" fill="var(--c3)" />
+      <ellipse cx="1426" cy="240" rx="18" ry="11" fill="var(--c3)" />
+      <!-- c4: body / underside -->
+      <ellipse cx="1350" cy="226" rx="34" ry="18" fill="var(--c4)" />
+      <ellipse cx="1384" cy="236" rx="26" ry="15" fill="var(--c4)" transform="rotate(6 1384 236)" />
+      <ellipse cx="1334" cy="254" rx="24" ry="12" fill="var(--c4)" />
+      <ellipse cx="1372" cy="208" rx="20" ry="12" fill="var(--c4)" />
+    </g>
+    <g fill="#2d2a28" opacity="0.9" filter="url(#soft)">
+      <ellipse cx="1298" cy="270" rx="17" ry="17" />
+      <ellipse cx="1426" cy="270" rx="17" ry="17" />
+    </g>
+
+    <!-- ================= Legend ================= -->
+    <g transform="translate(440 432)">
+      <rect class="orig" x="0" y="-12" width="22" height="14" rx="3" />
+      <text class="s" x="30" y="0">ZipSplat (unchanged)</text>
+      <rect class="mod" x="190" y="-12" width="22" height="14" rx="3" />
+      <text class="s" x="220" y="0">modified</text>
+      <rect class="new" x="310" y="-12" width="22" height="14" rx="3" />
+      <text class="s" x="340" y="0">new</text>
+      <rect x="400" y="-12" width="22" height="14" rx="3" fill="none" stroke="#3f4046" stroke-width="1.4" stroke-dasharray="4 3" />
+      <text class="s" x="430" y="0">optional</text>
+    </g>
+  </svg>
+</body>
+
+</html>

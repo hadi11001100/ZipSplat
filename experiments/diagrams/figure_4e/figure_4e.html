@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Drift validation and pose-free vs. COLMAP prior</title>
+  <style>
+    /* Paper figure: fixed light palette on purpose (print/PDF), same palette as Fig. 10/11 (figure_4c, figure_4d).
+       Data: experiments/outputs/test_2026-11-25_10-47-52/results.csv, all BA runs (ba = True):
+       66 pose-free runs (sparse empty) and their 66 COLMAP-prior counterparts (case + "_colmap"). */
+    :root {
+      --fg: #1d1d1f;
+      --muted: #6b6e75;
+      --grid: #e6e7ea;
+      --axis: #9a9ca3;
+      --mtba: #257de0;     /* MaskedTokenBA (a1) */
+      --mtba-a0: #7b3fa8;  /* MaskedTokenBA (a0) */
+      --masked: #f47230;
+      --plainba: #00b894;
+      --band: #257de0;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      background: #ffffff;
+      color: var(--fg);
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    }
+
+    figure { margin: 0 auto; max-width: 1400px; }
+
+    .panels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+    }
+
+    .title {
+      font-family: "Times New Roman", Times, serif;
+      font-size: 21px;
+      line-height: 1.2;
+      text-align: center;
+      margin-bottom: 4px;
+    }
+    .tag {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 7px;
+      border: 1px solid var(--fg);
+      border-radius: 10px;
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+      font-size: 12px;
+      vertical-align: 3px;
+    }
+
+    svg.plot { display: block; width: 100%; height: auto; overflow: visible; }
+    svg.plot text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; fill: var(--fg); }
+    svg.plot .tick { font-size: 12px; fill: var(--muted); }
+    svg.plot .axt { font-family: "Times New Roman", Times, serif; font-size: 15px; }
+    svg.plot .lbl { font-size: 11.5px; }
+    svg.plot .val { font-size: 11.5px; font-variant-numeric: tabular-nums; }
+    svg.plot .soft { fill: var(--muted); }
+
+    @media (max-width: 900px) { .panels { grid-template-columns: 1fr; } }
+
+    @media print {
+      @page { size: landscape; margin: 0; }
+      body { padding: 8px; }
+    }
+  </style>
+</head>
+
+<body>
+  <figure>
+    <div class="panels">
+      <div>
+        <div class="title">(a) Drift validation: PSNR<sub>test</sub> vs. PSNR<sub>moved</sub> <span class="tag">pose-free, 66 BA runs</span></div>
+        <svg class="plot" id="pa" viewBox="0 0 640 440"></svg>
+      </div>
+      <div>
+        <div class="title">(b) Pose-Free vs. COLMAP Prior <span class="tag">66 BA runs each</span></div>
+        <svg class="plot" id="pb" viewBox="0 0 640 440"></svg>
+      </div>
+    </div>
+  </figure>
+
+  <script>
+    // One row per pose-free BA run:
+    // [config, r, method, PSNR_test, PSNR_moved, align_deg (pose-free), PSNR_fg (COLMAP prior), align_deg (COLMAP prior)]
+    // PSNR values are foreground PSNR in dB, align = mean test alignment rotation in degrees.
+    const RUNS = [
+      ['plain_ba_r0',1,'plain',25.027,25.052,0.3166,23.018,0.6016],
+      ['plain_ba_r4',1,'plain',24.710,25.511,0.2766,24.722,0.5510],
+      ['masked_t0_ba_a0_init0',1,'a0',24.184,24.369,0.2323,22.148,0.3240],
+      ['masked_t0_ba_a0_init4',1,'a0',24.325,24.722,0.3043,23.728,0.4206],
+      ['masked_t0_ba_a1_init0',1,'a1',25.981,25.704,0.2386,25.270,0.4099],
+      ['masked_t0_ba_a1_init4',1,'a1',25.510,25.923,0.2719,25.264,0.4057],
+      ['masked_t0.25_ba_a0_init0',1,'a0',24.107,24.265,0.2539,22.533,0.3355],
+      ['masked_t0.25_ba_a0_init4',1,'a0',24.280,24.636,0.2917,23.703,0.4270],
+      ['masked_t0.25_ba_a1_init0',1,'a1',25.957,25.689,0.2476,25.279,0.4145],
+      ['masked_t0.25_ba_a1_init4',1,'a1',25.536,25.862,0.2765,25.286,0.4051],
+      ['masked_t0.5_ba_a0_init0',1,'a0',23.558,23.817,0.2340,23.328,0.3512],
+      ['masked_t0.5_ba_a0_init4',1,'a0',24.944,25.391,0.2461,24.251,0.3891],
+      ['masked_t0.5_ba_a1_init0',1,'a1',26.055,25.768,0.2541,25.470,0.4074],
+      ['masked_t0.5_ba_a1_init4',1,'a1',25.519,25.848,0.2820,25.426,0.4003],
+      ['masked_t0.75_ba_a0_init0',1,'a0',23.841,24.054,0.2341,23.571,0.3492],
+      ['masked_t0.75_ba_a0_init4',1,'a0',25.125,25.263,0.2623,23.951,0.3792],
+      ['masked_t0.75_ba_a1_init0',1,'a1',26.024,25.841,0.2414,25.453,0.4056],
+      ['masked_t0.75_ba_a1_init4',1,'a1',25.627,25.924,0.2897,25.154,0.4094],
+      ['masked_t0.9_ba_a0_init0',1,'a0',23.667,23.928,0.2476,23.850,0.3571],
+      ['masked_t0.9_ba_a0_init4',1,'a0',24.584,24.868,0.2565,23.959,0.4130],
+      ['masked_t0.9_ba_a1_init0',1,'a1',26.026,25.862,0.2612,25.407,0.4130],
+      ['masked_t0.9_ba_a1_init4',1,'a1',25.622,25.878,0.2932,25.246,0.4106],
+      ['plain_ba_r0',0.5,'plain',24.748,24.686,0.3352,23.605,0.5748],
+      ['plain_ba_r4',0.5,'plain',25.010,25.695,0.2782,25.010,0.4304],
+      ['masked_t0_ba_a0_init0',0.5,'a0',24.609,24.424,0.2582,22.786,0.3349],
+      ['masked_t0_ba_a0_init4',0.5,'a0',24.129,24.329,0.2603,23.724,0.4351],
+      ['masked_t0_ba_a1_init0',0.5,'a1',25.995,25.591,0.2386,25.316,0.4120],
+      ['masked_t0_ba_a1_init4',0.5,'a1',25.749,26.064,0.2664,25.424,0.4069],
+      ['masked_t0.25_ba_a0_init0',0.5,'a0',24.316,24.465,0.2493,22.525,0.3204],
+      ['masked_t0.25_ba_a0_init4',0.5,'a0',24.740,24.641,0.2444,23.621,0.3975],
+      ['masked_t0.25_ba_a1_init0',0.5,'a1',26.044,25.739,0.2578,25.237,0.4195],
+      ['masked_t0.25_ba_a1_init4',0.5,'a1',25.815,25.994,0.2784,25.189,0.4078],
+      ['masked_t0.5_ba_a0_init0',0.5,'a0',23.365,23.578,0.2404,23.481,0.4109],
+      ['masked_t0.5_ba_a0_init4',0.5,'a0',25.086,25.268,0.2475,23.744,0.3907],
+      ['masked_t0.5_ba_a1_init0',0.5,'a1',26.047,25.728,0.2620,25.172,0.4094],
+      ['masked_t0.5_ba_a1_init4',0.5,'a1',25.775,26.132,0.2808,25.273,0.4138],
+      ['masked_t0.75_ba_a0_init0',0.5,'a0',23.699,23.911,0.2607,23.327,0.3934],
+      ['masked_t0.75_ba_a0_init4',0.5,'a0',24.524,24.682,0.2734,23.899,0.3800],
+      ['masked_t0.75_ba_a1_init0',0.5,'a1',25.975,25.753,0.2524,25.484,0.4094],
+      ['masked_t0.75_ba_a1_init4',0.5,'a1',26.060,26.160,0.3300,25.314,0.4100],
+      ['masked_t0.9_ba_a0_init0',0.5,'a0',23.916,24.164,0.2472,23.470,0.3522],
+      ['masked_t0.9_ba_a0_init4',0.5,'a0',24.679,24.792,0.2815,24.282,0.3912],
+      ['masked_t0.9_ba_a1_init0',0.5,'a1',25.905,25.605,0.2538,25.440,0.4091],
+      ['masked_t0.9_ba_a1_init4',0.5,'a1',25.726,26.098,0.2862,25.395,0.4064],
+      ['plain_ba_r0',0.25,'plain',24.293,24.780,0.3130,23.027,0.5315],
+      ['plain_ba_r4',0.25,'plain',25.021,25.587,0.3236,24.782,0.4860],
+      ['masked_t0_ba_a0_init0',0.25,'a0',24.174,24.295,0.2592,22.055,0.3196],
+      ['masked_t0_ba_a0_init4',0.25,'a0',24.346,24.352,0.2698,23.642,0.4184],
+      ['masked_t0_ba_a1_init0',0.25,'a1',26.074,25.774,0.2379,25.268,0.4052],
+      ['masked_t0_ba_a1_init4',0.25,'a1',25.649,25.967,0.2749,25.265,0.4021],
+      ['masked_t0.25_ba_a0_init0',0.25,'a0',24.326,24.300,0.2922,22.564,0.3405],
+      ['masked_t0.25_ba_a0_init4',0.25,'a0',24.534,24.957,0.2752,23.211,0.3853],
+      ['masked_t0.25_ba_a1_init0',0.25,'a1',26.170,25.858,0.2433,25.379,0.4267],
+      ['masked_t0.25_ba_a1_init4',0.25,'a1',25.565,26.081,0.2809,25.317,0.4075],
+      ['masked_t0.5_ba_a0_init0',0.25,'a0',23.732,23.842,0.3046,23.629,0.3806],
+      ['masked_t0.5_ba_a0_init4',0.25,'a0',24.323,24.491,0.2499,24.283,0.3791],
+      ['masked_t0.5_ba_a1_init0',0.25,'a1',25.935,25.643,0.2534,25.433,0.4185],
+      ['masked_t0.5_ba_a1_init4',0.25,'a1',25.818,26.153,0.2868,25.266,0.4076],
+      ['masked_t0.75_ba_a0_init0',0.25,'a0',23.602,23.826,0.2324,23.463,0.3640],
+      ['masked_t0.75_ba_a0_init4',0.25,'a0',25.016,25.115,0.2384,23.637,0.3809],
+      ['masked_t0.75_ba_a1_init0',0.25,'a1',26.069,25.701,0.2693,25.467,0.4146],
+      ['masked_t0.75_ba_a1_init4',0.25,'a1',25.766,25.999,0.2927,25.363,0.4077],
+      ['masked_t0.9_ba_a0_init0',0.25,'a0',23.870,24.058,0.2560,23.193,0.3754],
+      ['masked_t0.9_ba_a0_init4',0.25,'a0',24.989,25.137,0.3113,24.555,0.3876],
+      ['masked_t0.9_ba_a1_init0',0.25,'a1',25.761,25.499,0.2540,25.549,0.4100],
+      ['masked_t0.9_ba_a1_init4',0.25,'a1',25.655,25.963,0.2657,25.344,0.4155],
+    ].map(([cfg, r, k, test, moved, alPF, psnrCM, alCM]) => ({ cfg, r, k, test, moved, alPF, psnrCM, alCM }));
+
+    const METHOD = {
+      plain: { name: 'Plain + BA', col: 'var(--plainba)', shape: 'dia' },
+      a0: { name: 'MaskedTokenBA (a0)', col: 'var(--mtba-a0)', shape: 'sq' },
+      a1: { name: 'MaskedTokenBA (a1)', col: 'var(--mtba)', shape: 'circ' },
+    };
+    const CORR = 0.4;  // +-0.4 dB drift corridor
+
+    const NS = 'http://www.w3.org/2000/svg';
+    function E(tag, attrs, parent, text) {
+      const el = document.createElementNS(NS, tag);
+      for (const k in attrs) el.setAttribute(k, attrs[k]);
+      if (text != null) el.textContent = text;
+      parent.appendChild(el);
+      return el;
+    }
+
+    // Marker shape encodes the method (redundant to colour): diamond = Plain + BA, square = a0, circle = a1.
+    function marker(parent, x, y, shape, fill, tip, s = 4.6, stroke = '#fff') {
+      const a = { fill, stroke, 'stroke-width': 1.3 };
+      let el;
+      if (shape === 'circ') el = E('circle', { cx: x, cy: y, r: s, ...a }, parent);
+      else if (shape === 'sq') el = E('rect', { x: x - s * 0.88, y: y - s * 0.88, width: s * 1.76, height: s * 1.76, rx: 1, ...a }, parent);
+      else el = E('path', { d: `M${x},${y - s * 1.25} L${x + s * 1.1},${y} L${x},${y + s * 1.25} L${x - s * 1.1},${y} Z`, ...a }, parent);
+      if (tip) E('title', {}, el, tip);
+      return el;
+    }
+
+    const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+    const runName = (d) => `${d.cfg}, r = ${d.r}`;
+
+    // ---------- (a) PSNR_test vs. PSNR_moved ----------
+    (function () {
+      const svg = document.getElementById('pa');
+      const LO = 23.2, HI = 26.4;            // same range on both axes
+      const L = 70, T = 14, S = 360;         // square plot area
+      const B = T + S, R = L + S;
+      const sx = (p) => L + (p - LO) / (HI - LO) * S;
+      const sy = (p) => B - (p - LO) / (HI - LO) * S;
+
+      const defs = E('defs', {}, svg), cp = E('clipPath', { id: 'clipA' }, defs);
+      E('rect', { x: L, y: T, width: S, height: S }, cp);
+
+      for (let p = 23.5; p <= HI; p += 0.5) {
+        E('line', { x1: L, x2: R, y1: sy(p), y2: sy(p), stroke: 'var(--grid)', 'stroke-width': 1 }, svg);
+        E('line', { x1: sx(p), x2: sx(p), y1: T, y2: B, stroke: 'var(--grid)', 'stroke-width': 1 }, svg);
+        E('text', { x: L - 8, y: sy(p) + 4, 'text-anchor': 'end', class: 'tick' }, svg, p.toFixed(1));
+        E('text', { x: sx(p), y: B + 20, 'text-anchor': 'middle', class: 'tick' }, svg, p.toFixed(1));
+        E('line', { x1: sx(p), x2: sx(p), y1: B, y2: B + 5, stroke: 'var(--axis)', 'stroke-width': 1 }, svg);
+      }
+      E('line', { x1: L, x2: R, y1: B, y2: B, stroke: 'var(--axis)', 'stroke-width': 1 }, svg);
+      E('line', { x1: L, x2: L, y1: T, y2: B, stroke: 'var(--axis)', 'stroke-width': 1 }, svg);
+
+      // corridor y = x +- 0.4 dB and diagonal y = x
+      const g = E('g', { 'clip-path': 'url(#clipA)' }, svg);
+      E('path', {
+        d: `M${sx(LO)},${sy(LO + CORR)} L${sx(HI)},${sy(HI + CORR)} L${sx(HI)},${sy(HI - CORR)} L${sx(LO)},${sy(LO - CORR)} Z`,
+        fill: 'var(--band)', 'fill-opacity': 0.09,
+      }, g);
+      for (const o of [CORR, -CORR])
+        E('line', { x1: sx(LO), y1: sy(LO + o), x2: sx(HI), y2: sy(HI + o), stroke: 'var(--band)', 'stroke-opacity': 0.55, 'stroke-width': 1, 'stroke-dasharray': '4 3' }, g);
+      E('line', { x1: sx(LO), y1: sy(LO), x2: sx(HI), y2: sy(HI), stroke: 'var(--fg)', 'stroke-width': 1.2 }, g);
+      E('text', { x: sx(23.5) + 10, y: sy(23.5) + 4, class: 'lbl soft', transform: `rotate(-45 ${sx(23.5) + 10} ${sy(23.5) + 4})` }, svg, 'y = x');
+      E('text', { x: sx(24.0), y: sy(24.0 + CORR) - 6, class: 'lbl soft', transform: `rotate(-45 ${sx(24.0)} ${sy(24.0 + CORR) - 6})` }, svg, '+0.4 dB');
+      E('text', { x: sx(24.25), y: sy(24.25 - CORR) + 14, class: 'lbl soft', transform: `rotate(-45 ${sx(24.25)} ${sy(24.25 - CORR) + 14})` }, svg, '−0.4 dB');
+
+      // points; runs outside the corridor get a dark outline
+      let inside = 0;
+      for (const d of RUNS) {
+        const diff = d.moved - d.test, inC = Math.abs(diff) <= CORR;
+        if (inC) inside++;
+        const m = METHOD[d.k];
+        marker(svg, sx(d.test), sy(d.moved), m.shape, m.col,
+          `${m.name}: ${runName(d)}\nPSNR_test ${d.test.toFixed(2)} dB, PSNR_moved ${d.moved.toFixed(2)} dB (Δ ${diff >= 0 ? '+' : ''}${diff.toFixed(2)} dB)`,
+          4.6, inC ? '#fff' : 'var(--fg)');
+      }
+
+      // axis titles
+      E('text', { x: (L + R) / 2, y: B + 44, 'text-anchor': 'middle', class: 'axt' }, svg).innerHTML =
+        'PSNR<tspan dy="4" font-size="11">test</tspan><tspan dy="-4"> (dB)</tspan>';
+      const yt = E('text', { x: 18, y: (T + B) / 2, 'text-anchor': 'middle', class: 'axt', transform: `rotate(-90 18 ${(T + B) / 2})` }, svg);
+      yt.innerHTML = 'PSNR<tspan dy="4" font-size="11">moved</tspan><tspan dy="-4"> (dB)</tspan>';
+
+      // side panel: corridor share + legend
+      const X = R + 30;
+      E('text', { x: X, y: T + 22, class: 'val' }, svg).innerHTML =
+        `<tspan font-size="20" font-weight="600">${(inside / RUNS.length * 100).toFixed(1)} %</tspan>`;
+      E('text', { x: X, y: T + 42, class: 'lbl' }, svg, `${inside}/${RUNS.length} runs within`);
+      E('text', { x: X, y: T + 57, class: 'lbl' }, svg, `the ±${CORR} dB corridor`);
+
+      let y = T + 100;
+      E('rect', { x: X - 10, y: y - 18, width: 182, height: 104, rx: 4, fill: '#fff', stroke: 'var(--grid)', 'stroke-width': 1 }, svg);
+      for (const k of ['plain', 'a0', 'a1']) {
+        marker(svg, X + 6, y - 4, METHOD[k].shape, METHOD[k].col);
+        E('text', { x: X + 20, y, class: 'lbl' }, svg, METHOD[k].name);
+        y += 19;
+      }
+      marker(svg, X + 6, y - 4, 'circ', '#fff', null, 4.6, 'var(--fg)');
+      E('text', { x: X + 20, y, class: 'lbl' }, svg, 'outside corridor');
+      y += 19;
+      E('rect', { x: X - 2, y: y - 11, width: 16, height: 10, fill: 'var(--band)', 'fill-opacity': 0.09, stroke: 'var(--band)', 'stroke-opacity': 0.55, 'stroke-dasharray': '3 2' }, svg);
+      E('text', { x: X + 20, y, class: 'lbl' }, svg, `y = x ± ${CORR} dB`);
+    })();
+
+    // ---------- (b) Pose-Free vs. COLMAP Prior: PSNR_fg and test alignment rotation ----------
+    (function () {
+      const svg = document.getElementById('pb');
+      const T = 14, B = 374;
+      const GRP = [
+        { name: 'Pose-Free', col: 'var(--mtba)' },
+        { name: 'COLMAP Prior', col: 'var(--masked)' },
+      ];
+      // deterministic jitter in [-1, 1]
+      const jit = (i) => ((i * 0.618034) % 1) * 2 - 1;
+
+      function sub(x0, x1, lo, hi, step, fmt, title, valsPF, valsCM, unit, digits) {
+        const sy = (v) => B - (v - lo) / (hi - lo) * (B - T);
+        for (let v = lo; v <= hi + 1e-9; v += step) {
+          if (v > lo + 1e-9) E('line', { x1: x0, x2: x1, y1: sy(v), y2: sy(v), stroke: 'var(--grid)', 'stroke-width': 1 }, svg);
+          E('text', { x: x0 - 8, y: sy(v) + 4, 'text-anchor': 'end', class: 'tick' }, svg, fmt(v));
+        }
+        E('line', { x1: x0, x2: x1, y1: B, y2: B, stroke: 'var(--axis)', 'stroke-width': 1 }, svg);
+        E('line', { x1: x0, x2: x0, y1: T, y2: B, stroke: 'var(--axis)', 'stroke-width': 1 }, svg);
+        const yt = E('text', { x: x0 - 50, y: (T + B) / 2, 'text-anchor': 'middle', class: 'axt', transform: `rotate(-90 ${x0 - 50} ${(T + B) / 2})` }, svg);
+        yt.innerHTML = title;
+
+        const cx = [x0 + (x1 - x0) * 0.27, x0 + (x1 - x0) * 0.73], W = (x1 - x0) * 0.13;
+        // paired lines: same configuration with and without COLMAP prior
+        RUNS.forEach((d, i) => E('line', {
+          x1: cx[0] + jit(i) * W, y1: sy(valsPF[i]), x2: cx[1] + jit(i) * W, y2: sy(valsCM[i]),
+          stroke: 'var(--axis)', 'stroke-opacity': 0.22, 'stroke-width': 0.8,
+        }, svg));
+        [valsPF, valsCM].forEach((vals, gi) => {
+          RUNS.forEach((d, i) => {
+            const m = METHOD[d.k];
+            marker(svg, cx[gi] + jit(i) * W, sy(vals[i]), m.shape, GRP[gi].col,
+              `${GRP[gi].name} – ${m.name}: ${runName(d)}\n${vals[i].toFixed(digits)} ${unit}`, 3.4);
+          });
+          const mu = mean(vals);
+          E('line', { x1: cx[gi] - W - 9, x2: cx[gi] + W + 9, y1: sy(mu), y2: sy(mu), stroke: 'var(--fg)', 'stroke-width': 2.4 }, svg);
+          E('text', { x: cx[gi], y: T + 12, 'text-anchor': 'middle', class: 'val' }, svg).innerHTML =
+            `<tspan font-weight="600">μ = ${mu.toFixed(digits)}${unit === '°' ? '' : ' '}${unit}</tspan>`;
+          E('text', { x: cx[gi], y: B + 20, 'text-anchor': 'middle', class: 'lbl' }, svg, GRP[gi].name);
+        });
+      }
+
+      sub(80, 300, 21.5, 26.5, 0.5, (v) => v.toFixed(1),
+        'PSNR<tspan dy="4" font-size="11">fg</tspan><tspan dy="-4"> (dB) ↑</tspan>',
+        RUNS.map((d) => d.test), RUNS.map((d) => d.psnrCM), 'dB', 2);
+      sub(400, 620, 0.2, 0.65, 0.05, (v) => v.toFixed(2),
+        'Test Alignment Rotation (°) ↓',
+        RUNS.map((d) => d.alPF), RUNS.map((d) => d.alCM), '°', 3);
+
+      // shape legend (colour = group, shape = method)
+      let x = 120;
+      for (const k of ['plain', 'a0', 'a1']) {
+        marker(svg, x, B + 50, METHOD[k].shape, 'var(--muted)');
+        const t = E('text', { x: x + 12, y: B + 54, class: 'lbl' }, svg, METHOD[k].name);
+        x += 26 + t.getComputedTextLength() + 18;
+      }
+      E('line', { x1: x, x2: x + 18, y1: B + 50, y2: B + 50, stroke: 'var(--fg)', 'stroke-width': 2.4 }, svg);
+      E('text', { x: x + 24, y: B + 54, class: 'lbl' }, svg, 'mean');
+    })();
+  </script>
+</body>
+
+</html>
